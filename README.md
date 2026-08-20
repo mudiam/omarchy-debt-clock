@@ -19,6 +19,15 @@ omarchy plugin add https://github.com/mudiam/omarchy-debt-clock --enable
 omarchy bar put kmudiam.debt-clock --section right
 ```
 
+## Remove
+
+```
+omarchy plugin remove kmudiam.debt-clock --yes
+```
+
+This takes the widget off the bar and deletes the plugin's files from
+`~/.config/omarchy/plugins/`; no other config is touched.
+
 ## Behavior
 
 - **Left-click**: force an immediate refresh from Treasury.
