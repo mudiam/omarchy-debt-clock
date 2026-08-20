@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "kmudiam.debt-clock",
+  "name": "US Debt Clock",
+  "version": "1.0.0",
+  "author": "mudiam",
+  "description": "Live-ticking US national debt counter, projected from official Treasury data",
+  "homepage": "https://github.com/mudiam/omarchy-debt-clock",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "DebtClock.qml"
+  },
+  "barWidget": {
+    "displayName": "US Debt Clock",
+    "description": "Live-ticking US national debt counter",
+    "category": "Info",
+    "allowMultiple": false
+  }
+}
