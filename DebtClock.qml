@@ -7,14 +7,19 @@ import qs.Ui
 // Live-ticking US national debt counter. Treasury's "Debt to the Penny"
 // dataset only posts one closing figure per business day, so there is no
 // true real-time feed (nobody publishes one, including us-debt-clock.com).
-// This mirrors that site's approach: fetch the two most recent closing
-// balances, derive an average daily increase, then project the number
-// forward every second from the last confirmed close.
+// This mirrors that site's approach: fetch a trailing window of closing
+// balances, derive an average daily increase across it, then project the
+// number forward every second from the last confirmed close.
 BarWidget {
   id: root
   moduleName: "kmudiam.debt-clock"
 
-  readonly property string sourceUrl: "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page[size]=2"
+  // 32 most recent business-day closes (~6-7 weeks). The rate is derived
+  // from the oldest vs. newest of this window rather than just the last two
+  // points -- Treasury's day-to-day figure occasionally dips (redemptions,
+  // issuance timing), and a 2-point delta would briefly go negative and
+  // tick the clock backwards. A multi-week window smooths that out.
+  readonly property string sourceUrl: "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page[size]=32"
   readonly property int refreshHours: Math.max(1, parseInt(setting("refreshHours", 6), 10) || 6)
 
   property bool haveData: false
@@ -117,19 +122,22 @@ BarWidget {
           if (rows.length < 2) throw new Error("not enough rows")
 
           var latest = rows[0]
-          var prev = rows[1]
+          var oldest = rows[rows.length - 1]
           var latestAmt = parseFloat(latest.tot_pub_debt_out_amt)
-          var prevAmt = parseFloat(prev.tot_pub_debt_out_amt)
-          if (isNaN(latestAmt) || isNaN(prevAmt)) throw new Error("bad amount")
+          var oldestAmt = parseFloat(oldest.tot_pub_debt_out_amt)
+          if (isNaN(latestAmt) || isNaN(oldestAmt)) throw new Error("bad amount")
 
-          var days = root.daysBetween(prev.record_date, latest.record_date)
+          var days = root.daysBetween(oldest.record_date, latest.record_date)
           if (!(days > 0)) days = 1
 
           // Anchor at the start of the day *after* the latest close: that
           // close is a confirmed flat value at that boundary, and ticking
           // begins from there rather than double-counting part of the day
-          // Treasury already reported.
-          root.dailyRate = (latestAmt - prevAmt) / days
+          // Treasury already reported. Floor the rate at zero: even a
+          // multi-week window could in principle come out flat or slightly
+          // negative (e.g. during a debt-ceiling standoff), and a debt
+          // clock should hold rather than count backwards.
+          root.dailyRate = Math.max(0, (latestAmt - oldestAmt) / days)
           root.baseAmount = latestAmt
           root.baseAnchorMs = Date.parse(latest.record_date + "T00:00:00Z") + 86400000
           root.asOfDate = latest.record_date
